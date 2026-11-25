@@ -165,7 +165,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     renderer.render(scene, camera);
   }
 
-  // Dibujar los puntos y la línea sobre la fotografía
+  // Dibujar los puntos y la línea sobre la fotografía (En donde se llama esta funcion)
   function drawPoints() {
     clearDrawing();
 
@@ -384,7 +384,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     updateControls();
   });
 
-  // Seleccionar puntos mediante Raycaster
+  // Seleccionar puntos mediante Raycaster pasar de 2 puntos a 4 mucho mejor
   renderer.domElement.addEventListener('pointerdown', event => {
     if (!photoTaken || mode === 'none' || !photoPlane) return;
 
