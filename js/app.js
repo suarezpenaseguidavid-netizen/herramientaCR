@@ -68,7 +68,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   }
 
   // Actualizar botones
-  function updateControls() {
+  /*function updateControls() {
     calibrateBtn.disabled = !photoTaken;
 
     measureModeBtn.disabled = !photoTaken || scale === null;
@@ -80,6 +80,23 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       scale !== null &&
       mode === 'measure' &&
       points.length === 2
+    );
+
+    exportBtn.disabled = measures.length === 0;
+  }*/
+  // Actualizar botones
+  function updateControls() {
+    calibrateBtn.disabled = !photoTaken;
+
+    measureModeBtn.disabled = !photoTaken || scale === null;
+
+    clearBtn.disabled = points.length === 0;
+
+    saveBtn.disabled = !(
+      photoTaken &&
+      scale !== null &&
+      mode === 'measure' &&
+      points.length === 4
     );
 
     exportBtn.disabled = measures.length === 0;
@@ -119,8 +136,34 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       0.1
     );
   }
+  function distPx(a, b) {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+  }
 
+  function getQuadMetrics(pts, currentScale) {
+    const topPx = distPx(pts[0], pts[1]);
+    const rightPx = distPx(pts[1], pts[2]);
+    const bottomPx = distPx(pts[3], pts[2]);
+    const leftPx = distPx(pts[0], pts[3]);
+
+    const widthPx = (topPx + bottomPx) / 2;
+    const heightPx = (leftPx + rightPx) / 2;
+
+    return {
+      topPx,
+      rightPx,
+      bottomPx,
+      leftPx,
+      widthPx,
+      heightPx,
+      widthCm: currentScale ? widthPx * currentScale : null,
+      heightCm: currentScale ? heightPx * currentScale : null
+   };
+  }
   // Eliminar puntos y línea anteriores
+  const MAX_POINTS = 4;
+  let quadOutline = null;
+  /*
   function clearDrawing() {
     for (const object of pointObjects) {
       scene.remove(object);
@@ -136,7 +179,22 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       measurementLine.material.dispose();
       measurementLine = null;
     }
+  }*/
+ function clearDrawing() {
+  for (const object of pointObjects) {
+    scene.remove(object);
+    object.geometry.dispose();
+    object.material.dispose();
   }
+  pointObjects.length = 0;
+
+  if (quadOutline) {
+    scene.remove(quadOutline);
+    quadOutline.geometry.dispose();
+    quadOutline.material.dispose();
+    quadOutline = null;
+  }
+}
 
   // Ajustar la fotografía al plano de visualización
   function fitPhoto() {
@@ -166,6 +224,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   }
 
   // Dibujar los puntos y la línea sobre la fotografía (En donde se llama esta funcion)
+  /*
   function drawPoints() {
     clearDrawing();
 
@@ -208,7 +267,45 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     }
 
     renderer.render(scene, camera);
+  }*/
+  function drawPoints() {
+  clearDrawing();
+
+  if (!photoTaken || !photoPlane) {
+    renderer.render(scene, camera);
+    return;
   }
+
+  // 1. Dibujar cada punto marcado (máximo 4)
+  points.forEach((point, index) => {
+    const marker = new THREE.Mesh(
+      new THREE.CircleGeometry(0.014, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff3b30 })
+    );
+
+    marker.position.copy(imageToWorld(point));
+    marker.position.z = 0.2;
+
+    scene.add(marker);
+    pointObjects.push(marker);
+  });
+
+  // 2. Dibujar líneas conectando los puntos (y cerrando el cuadro al tener 3 o 4)
+  if (points.length >= 2) {
+    const worldPoints = points.map((pt) => imageToWorld(pt));
+    const geometry = new THREE.BufferGeometry().setFromPoints(worldPoints);
+
+    quadOutline = new THREE.LineLoop(
+      geometry,
+      new THREE.LineBasicMaterial({ color: 0xffcc00 })
+    );
+
+    quadOutline.position.z = 0.15;
+    scene.add(quadOutline);
+  }
+
+  renderer.render(scene, camera);
+}
 
   // Cargar una fotografía en Three.js
   function showPhoto(image) {
@@ -421,18 +518,23 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       return;
     }
 
-    if (points.length >= 2) {
+    if (points.length >= MAX_POINTS) {
       points = [];
     }
 
     points.push(point);
     drawPoints();
 
-    if (points.length === 2) {
+    /*if (points.length === 2) {
       const px = Math.hypot(
         points[1].x - points[0].x,
         points[1].y - points[0].y
-      );
+      );*/
+      if (points.length < MAX_POINTS) {
+        pending.textContent = `Punto ${points.length} de ${MAX_POINTS} marcado.`;
+        updateControls();
+        return;
+      }
 
       if (px === 0) {
         setStatus('Selecciona dos puntos diferentes.', true);
@@ -463,12 +565,20 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 
         setStatus('Calibración lista. Ahora pulsa "Medir vano".');
       } else if (mode === 'measure') {
-        const cm = px * scale;
+        /*const cm = px * scale;
 
         pending.textContent =
           `Medida seleccionada: ${cm.toFixed(1)} cm (${px.toFixed(1)} píxeles).`;
 
-        setStatus('Medida calculada. Puedes guardarla o borrar los puntos.');
+        setStatus('Medida calculada. Puedes guardarla o borrar los puntos.');*/
+        const metrics = getQuadMetrics(points, scale);
+
+        pending.textContent =
+         `Vano: ${metrics.widthCm.toFixed(1)} cm (ancho) × ` +
+          `${metrics.heightCm.toFixed(1)} cm (alto)`;
+
+        setStatus('4 puntos marcados. Puedes guardar la medida o borrar los puntos.');
+        
       }
     }
 
@@ -476,7 +586,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   });
 
   // Guardar medida
-  saveBtn.addEventListener('click', () => {
+ /* saveBtn.addEventListener('click', () => {
     if (
       points.length !== 2 ||
       scale === null ||
@@ -512,10 +622,48 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       `Medida ${measures.length + 1}`;
 
     updateControls();
+  });*/
+  saveBtn.addEventListener('click', () => {
+    if (
+      points.length !== 4 ||
+      scale === null ||
+      mode !== 'measure'
+    ) {
+      return;
+    }
+
+    const metrics = getQuadMetrics(points, scale);
+    const name =
+      document.querySelector('#measureName').value.trim() ||
+      `Medida ${measures.length + 1}`;
+
+    measures.push({
+      name,
+      widthCm: metrics.widthCm,
+      heightCm: metrics.heightCm,
+      widthPx: metrics.widthPx,
+      heightPx: metrics.heightPx
+    });
+
+    renderMeasures();
+
+    points = [];
+    mode = 'none';
+
+    drawPoints();
+
+    pending.textContent =
+      'Medida guardada. Pulsa "Medir vano" para registrar otra.';
+
+    document.querySelector('#measureName').value =
+      `Medida ${measures.length + 1}`;
+
+    updateControls();
   });
 
+
   // Mostrar medidas guardadas
-  function renderMeasures() {
+  /*function renderMeasures() {
     const list = document.querySelector('#measureList');
     list.replaceChildren();
 
@@ -551,6 +699,46 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
     });
 
     updateControls();
+  }*/
+  // Mostrar medidas guardadas
+  function renderMeasures() {
+    const list = document.querySelector('#measureList');
+    list.replaceChildren();
+
+    if (measures.length === 0) {
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = 'Tus medidas aparecerán aquí.';
+      list.appendChild(hint);
+      updateControls();
+      return;
+    }
+
+    measures.forEach((measure) => {
+      const div = document.createElement('div');
+      div.className = 'measure';
+
+      const left = document.createElement('div');
+
+      const strong = document.createElement('b');
+      strong.textContent = measure.name;
+
+      const small = document.createElement('small');
+      small.textContent =
+        `${measure.widthPx.toFixed(1)} px × ${measure.heightPx.toFixed(1)} px`;
+
+      left.append(strong, document.createElement('br'), small);
+
+      const right = document.createElement('span');
+      right.className = 'stat';
+      right.textContent =
+        `${measure.widthCm.toFixed(1)} × ${measure.heightCm.toFixed(1)} cm`;
+
+      div.append(left, right);
+      list.appendChild(div);
+    });
+
+    updateControls();
   }
 
   // Borrar los puntos seleccionados
@@ -566,7 +754,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   });
 
   // Exportar medidas
-  exportBtn.addEventListener('click', () => {
+  /*exportBtn.addEventListener('click', () => {
     const content = [
       'HerramientaCR — Registro de medidas',
       new Date().toLocaleString('es-CO'),
@@ -575,6 +763,36 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         `${index + 1}. ${measure.name}: ` +
         `${measure.cm.toFixed(1)} cm ` +
         `(${measure.px.toFixed(1)} px)`
+      ),
+      '',
+      'Nota: medidas aproximadas; verificar con cinta métrica.'
+    ].join('\n');
+
+    const blob = new Blob(
+      [content],
+      { type: 'text/plain;charset=utf-8' }
+    );
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+
+    link.href = url;
+    link.download = 'medidas-vanos.txt';
+    link.click();
+
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });*/
+  // Exportar medidas
+  exportBtn.addEventListener('click', () => {
+    const content = [
+      'HerramientaCR — Registro de medidas',
+      new Date().toLocaleString('es-CO'),
+      '',
+      ...measures.map((measure, index) =>
+        `${index + 1}. ${measure.name}: ` +
+        `${measure.widthCm.toFixed(1)} cm (ancho) × ` +
+        `${measure.heightCm.toFixed(1)} cm (alto) ` +
+        `(${measure.widthPx.toFixed(1)} × ${measure.heightPx.toFixed(1)} px)`
       ),
       '',
       'Nota: medidas aproximadas; verificar con cinta métrica.'
