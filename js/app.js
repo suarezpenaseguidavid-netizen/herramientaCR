@@ -92,7 +92,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 
     if (!width || !height) return;
 
-    renderer.setSize(width, height, false);
+    renderer.setSize(width, height, true);
 
     const aspect = width / height;
 
@@ -343,7 +343,9 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       );
 
       updateControls();
-      resizeViewer();
+      requestAnimationFrame(() => {
+        resizeViewer();
+      }); 
     };
 
     image.onerror = () => {
