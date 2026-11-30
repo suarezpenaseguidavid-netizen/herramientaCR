@@ -441,6 +441,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   });
 
   // Apagar cámara
+    // Apagar cámara
   stopBtn.addEventListener('click', () => {
     if (stream) {
       stream.getTracks().forEach(track => track.stop());
@@ -448,6 +449,8 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 
     stream = null;
     video.srcObject = null;
+    video.classList.add('hidden');
+    placeholder.classList.remove('hidden');
 
     stopBtn.disabled = true;
     startBtn.disabled = false;
@@ -535,10 +538,11 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 
     drawPoints();
 
-    pending.textContent = 'Selecciona los dos extremos del vano.';
+    pending.textContent =
+      'Selecciona las 4 esquinas del vano: superior izquierda, superior derecha, inferior derecha e inferior izquierda.';
 
-    setStatus('Modo medición activo.');
-    updateControls();
+   setStatus('Modo medición activo. Marca las 4 esquinas en orden.');
+   updateControls();
   });
 
   // Seleccionar puntos mediante Raycaster pasar de 2 puntos a 4 mucho mejor
@@ -972,7 +976,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       photoTexture = null;
     }
 
-    video.classList.remove('hidden');
+    video.classList.add('hidden');
     container.style.display = 'none';
     canvas.hidden = true;
     placeholder.classList.remove('hidden');
