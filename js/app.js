@@ -342,7 +342,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   }
 
   // Activar cámara
-  startBtn.addEventListener('click', async () => {
+  /*startBtn.addEventListener('click', async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
       setStatus(
         'La cámara requiere HTTPS o localhost y un navegador compatible.',
@@ -380,6 +380,64 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         true
       );
     }
+  });*/
+  startBtn.addEventListener('click', async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setStatus(
+        'La cámara requiere HTTPS o localhost y un navegador compatible.',
+       true
+      );
+      return;
+    }
+
+   try {
+     try {
+       stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+      } catch (constraintError) {
+      if (
+          constraintError.name === 'OverconstrainedError' ||
+          constraintError.name === 'NotFoundError'
+       ) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+          });
+       } else {
+          throw constraintError;
+        }
+     }
+
+      video.playsInline = true;
+      video.muted = true;
+      video.srcObject = stream;
+      video.classList.remove('hidden');
+      container.style.display = 'none';
+      canvas.hidden = true;
+      placeholder.classList.add('hidden');
+
+     await video.play();
+
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      captureBtn.disabled = false;
+
+      setStatus('Cámara activa. Encuadra el vano y toma una foto.');
+   } catch (error) {
+      let message = 'No se pudo abrir la cámara: ' + error.message;
+
+      if (error.name === 'NotAllowedError') {
+       message = 'Permiso denegado. Autoriza el uso de la cámara en el navegador.';
+     } else if (error.name === 'NotFoundError') {
+       message = 'No se detectó ninguna cámara disponible en el dispositivo.';
+      } else if (error.name === 'NotReadableError') {
+       message = 'La cámara está en uso por otra aplicación o tiene un error de hardware.';
+     }
+
+      setStatus(message, true);
+   }
   });
 
   // Apagar cámara
