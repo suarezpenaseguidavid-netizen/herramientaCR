@@ -542,7 +542,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   });
 
   // Seleccionar puntos mediante Raycaster pasar de 2 puntos a 4 mucho mejor
-  renderer.domElement.addEventListener('pointerdown', event => {
+  /*renderer.domElement.addEventListener('pointerdown', event => {
     if (!photoTaken || mode === 'none' || !photoPlane) return;
 
     const rect = renderer.domElement.getBoundingClientRect();
@@ -587,7 +587,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       const px = Math.hypot(
         points[1].x - points[0].x,
         points[1].y - points[0].y
-      );*/
+      );
       if (points.length < MAX_POINTS) {
         pending.textContent = `Punto ${points.length} de ${MAX_POINTS} marcado.`;
         updateControls();
@@ -628,7 +628,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
         pending.textContent =
           `Medida seleccionada: ${cm.toFixed(1)} cm (${px.toFixed(1)} píxeles).`;
 
-        setStatus('Medida calculada. Puedes guardarla o borrar los puntos.');*/
+        setStatus('Medida calculada. Puedes guardarla o borrar los puntos.');
         const metrics = getQuadMetrics(points, scale);
 
         pending.textContent =
@@ -681,6 +681,78 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 
     updateControls();
   });*/
+  renderer.domElement.addEventListener('pointerdown', event => {
+    if (!photoTaken || mode === 'none' || !photoPlane) return;
+
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+
+    raycaster.setFromCamera(pointer, camera);
+    const intersections = raycaster.intersectObject(photoPlane);
+    if (!intersections.length) return;
+
+    const uv = intersections[0].uv;
+    if (!uv) return;
+
+    const point = {
+      x: uv.x * photoWidth,
+      y: (1 - uv.y) * photoHeight
+    };
+
+    // Calibrar = 2 puntos, medir vano = 4 puntos
+    const needed = mode === 'calibrate' ? 2 : MAX_POINTS;
+
+    if (points.length >= needed) {
+      points = [];
+    }
+
+    points.push(point);
+    drawPoints();
+
+    if (points.length < needed) {
+      pending.textContent = `Punto ${points.length} de ${needed} marcado.`;
+      updateControls();
+      return;
+    }
+
+    if (mode === 'calibrate') {
+      const px = distPx(points[0], points[1]);
+
+      if (px === 0) {
+        setStatus('Selecciona dos puntos diferentes.', true);
+        updateControls();
+        return;
+      }
+
+      const known = Number(document.querySelector('#knownLength').value);
+
+      if (!Number.isFinite(known) || known <= 0) {
+        setStatus('Introduce una longitud de referencia válida.', true);
+        updateControls();
+        return;
+      }
+
+      scale = known / px;
+      scaleStatus.textContent =
+       `Escala calibrada: ${scale.toFixed(4)} cm por píxel.`;
+     pending.textContent =
+       `Referencia seleccionada: ${px.toFixed(1)} píxeles.`;
+
+     mode = 'none';
+     setStatus('Calibración lista. Ahora pulsa "Medir vano".');
+   } else if (mode === 'measure') {
+      const metrics = getQuadMetrics(points, scale);
+
+      pending.textContent =
+        `Vano: ${metrics.widthCm.toFixed(1)} cm (ancho) × ` +
+       `${metrics.heightCm.toFixed(1)} cm (alto)`;
+
+     setStatus('4 puntos marcados. Puedes guardar la medida o borrar los puntos.');
+   }
+
+    updateControls();
+  });
   saveBtn.addEventListener('click', () => {
     if (
       points.length !== 4 ||
