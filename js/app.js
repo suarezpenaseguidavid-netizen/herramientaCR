@@ -21,6 +21,17 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
   const clearBtn = document.querySelector('#clearPoints');
   const exportBtn = document.querySelector('#export');
   const resetBtn = document.querySelector('#reset');
+  //Puntos
+  const required = {
+    video, photo: canvas, threeContainer: container, cameraPlaceholder: placeholder,
+    status, scaleStatus, pending, startCamera: startBtn, stopCamera: stopBtn,
+    capture: captureBtn, calibrate: calibrateBtn, measureMode: measureModeBtn,
+    saveMeasure: saveBtn, clearPoints: clearBtn, export: exportBtn, reset: resetBtn
+  };
+  const missing = Object.entries(required).filter(([, el]) => !el).map(([id]) => id);
+  if (missing.length) {
+    alert('Faltan estos IDs en el HTML: ' + missing.join(', '));
+  }
 
   // Herramientas Three.js
   const scene = new THREE.Scene();
@@ -481,7 +492,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
 
     const image = new Image();
 
-    image.onload = () => {
+    /*image.onload = () => {
       photoTaken = true;
       points = [];
       scale = null;
@@ -504,7 +515,30 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.m
       requestAnimationFrame(() => {
         resizeViewer();
       }); 
-    };
+    };*/
+  image.onload = () => {
+  photoTaken = true;
+  points = [];
+  scale = null;
+  mode = 'none';
+
+  video.classList.add('hidden');
+  container.style.display = 'block';
+  placeholder.classList.add('hidden');
+
+  try {
+    showPhoto(image);
+  } catch (e) {
+    alert('showPhoto falló: ' + e.message);
+  }
+
+  scaleStatus.textContent = 'Escala aún no calibrada.';
+  pending.textContent = 'Aún no hay puntos seleccionados.';
+  setStatus('Foto capturada. Calibra usando dos puntos de una referencia conocida.');
+
+  updateControls();
+  requestAnimationFrame(() => resizeViewer());
+};
 
     image.onerror = () => {
       setStatus('No se pudo procesar la fotografía.', true);
